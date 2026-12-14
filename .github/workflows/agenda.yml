@@ -1,0 +1,35 @@
+name: agenda
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # a cada 3 horas (minuto 17 para fugir da fila da hora cheia)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agenda
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gerar tv.json
+        run: |
+          mkdir saida
+          python gerar.py saida/tv.json
+      - name: Publicar no ramo "dados" (sem histórico, sempre um commit só)
+        run: |
+          cd saida
+          git init -q
+          git checkout -q -b dados
+          git add tv.json
+          git -c user.name="robo-1001" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "tv.json $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dados
